@@ -1,1 +1,1 @@
-# Barber
+# BarberSolo
