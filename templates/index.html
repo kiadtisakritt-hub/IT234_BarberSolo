@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Smart Barber Queue System</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600&display=swap" rel="stylesheet">
+    <style>body { font-family: 'Prompt', sans-serif; }</style>
+</head>
+<body class="bg-slate-100 text-slate-800">
+
+    <!-- Navbar -->
+    <nav class="bg-slate-900 text-white shadow-md">
+        <div class="max-w-6xl mx-auto px-4 py-4 flex justify-between items-center">
+            <h1 class="text-xl font-semibold tracking-wide">✂️ Smart Barber Queue System</h1>
+            <span class="text-sm text-slate-300">ระบบบริหารจัดการและจองคิวร้านตัดผม</span>
+        </div>
+    </nav>
+
+    <div class="max-w-6xl mx-auto px-4 py-8">
+
+        <!-- ส่วนที่ 1: Dashboard สรุปข้อมูล -->
+        <h2 class="text-lg font-semibold mb-4 text-slate-700">📊 ภาพรวมระบบ (Dashboard)</h2>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+            <div class="bg-white p-6 rounded-xl shadow-sm border-l-4 border-blue-500">
+                <p class="text-sm text-slate-500">คิวจองทั้งหมดในระบบ</p>
+                <p class="text-3xl font-bold mt-1">{{ total_bookings }} <span class="text-sm font-normal">คิว</span></p>
+            </div>
+            <div class="bg-white p-6 rounded-xl shadow-sm border-l-4 border-amber-500">
+                <p class="text-sm text-slate-500">คิวที่รอดำเนินการ</p>
+                <p class="text-3xl font-bold mt-1 text-amber-600">{{ pending_count }} <span class="text-sm font-normal text-slate-600">คิว</span></p>
+            </div>
+            <div class="bg-white p-6 rounded-xl shadow-sm border-l-4 border-emerald-500">
+                <p class="text-sm text-slate-500">รายได้รวมที่ชำระแล้ว</p>
+                <p class="text-3xl font-bold mt-1 text-emerald-600">฿{{ "{:,.2f}".format(total_revenue) }}</p>
+            </div>
+        </div>
+
+        <!-- ส่วนที่ 2: ฟอร์มเพิ่มการจองคิว (CREATE) -->
+        <div class="bg-white p-6 rounded-xl shadow-sm mb-8">
+            <h2 class="text-lg font-semibold mb-4 text-slate-700">➕ จองคิวตัดผมใหม่</h2>
+            <form action="/add_booking" method="POST" class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div>
+                    <label class="block text-sm font-medium mb-1">ชื่อ-นามสกุล ลูกค้า *</label>
+                    <input type="text" name="full_name" required placeholder="เช่น สมชาย ใจดี" class="w-full border rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium mb-1">เบอร์โทรศัพท์ *</label>
+                    <input type="text" name="phone" required placeholder="เช่น 0812345678" class="w-full border rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium mb-1">Line ID (ไม่บังคับ)</label>
+                    <input type="text" name="line_id" placeholder="เช่น @somchai" class="w-full border rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium mb-1">เลือกช่างตัดผม *</label>
+                    <select name="barber_id" required class="w-full border rounded-lg px-3 py-2 bg-white">
+                        {% for barber in barbers %}
+                        <option value="{{ barber.barber_id }}">{{ barber.barber_name }} ({{ barber.specialty }})</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium mb-1">เลือกบริการ *</label>
+                    <select name="service_id" required class="w-full border rounded-lg px-3 py-2 bg-white">
+                        {% for service in services %}
+                        <option value="{{ service.service_id }}">{{ service.service_name }} - {{ service.price }} บาท</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="grid grid-cols-2 gap-2">
+                    <div>
+                        <label class="block text-sm font-medium mb-1">วันที่ *</label>
+                        <input type="date" name="booking_date" required class="w-full border rounded-lg px-3 py-2">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium mb-1">เวลา *</label>
+                        <input type="time" name="booking_time" required class="w-full border rounded-lg px-3 py-2">
+                    </div>
+                </div>
+                <div class="md:col-span-3 flex justify-end mt-2">
+                    <button type="submit" class="bg-blue-600 hover:bg-blue-700 text-white font-medium px-6 py-2 rounded-lg transition">บันทึกการจองคิว</button>
+                </div>
+            </form>
+        </div>
+
+        <!-- ส่วนที่ 3: ตารางรายการคิวทั้งหมด (READ / UPDATE / DELETE) -->
+        <div class="bg-white p-6 rounded-xl shadow-sm overflow-x-auto">
+            <h2 class="text-lg font-semibold mb-4 text-slate-700">📋 รายการคิวจองทั้งหมด (จัดการข้อมูล CRUD)</h2>
+            <table class="w-full text-left border-collapse">
+                <thead>
+                    <tr class="border-b bg-slate-50 text-slate-600 text-sm">
+                        <th class="py-3 px-4">วัน-เวลา</th>
+                        <th class="py-3 px-4">ลูกค้า / เบอร์โทร</th>
+                        <th class="py-3 px-4">ช่างตัดผม</th>
+                        <th class="py-3 px-4">บริการ (ราคา)</th>
+                        <th class="py-3 px-4">สถานะ</th>
+                        <th class="py-3 px-4 text-center">จัดการ</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y text-sm">
+                    {% for b in bookings %}
+                    <tr class="hover:bg-slate-50">
+                        <td class="py-3 px-4 font-medium">{{ b.booking_date }}<br><span class="text-slate-500">{{ b.booking_time }} น.</span></td>
+                        <td class="py-3 px-4">{{ b.customer_name }}<br><span class="text-xs text-slate-500">{{ b.phone }}</span></td>
+                        <td class="py-3 px-4">{{ b.barber_name }}</td>
+                        <td class="py-3 px-4">{{ b.service_name }}<br><span class="text-emerald-600 font-medium">฿{{ b.price }}</span></td>
+                        <td class="py-3 px-4">
+                            {% if b.status == 'รอดำเนินการ' %}
+                                <span class="bg-amber-100 text-amber-700 px-2.5 py-1 rounded-full text-xs font-medium">รอดำเนินการ</span>
+                            {% else %}
+                                <span class="bg-emerald-100 text-emerald-700 px-2.5 py-1 rounded-full text-xs font-medium">เสร็จสิ้น (ชำระแล้ว)</span>
+                            {% endif %}
+                        </td>
+                        <td class="py-3 px-4 text-center space-x-1">
+                            {% if b.status == 'รอดำเนินการ' %}
+                            <form action="/complete/{{ b.booking_id }}" method="POST" class="inline">
+                                <input type="hidden" name="payment_method" value="โอนเงิน/PromptPay">
+                                <button type="submit" class="bg-emerald-500 hover:bg-emerald-600 text-white px-3 py-1 rounded text-xs">ปิดบิล/รับเงิน</button>
+                            </form>
+                            {% endif %}
+                            <form action="/delete/{{ b.booking_id }}" method="POST" class="inline" onsubmit="return confirm('ยืนยันการลบคิวนี้?');">
+                                <button type="submit" class="bg-rose-500 hover:bg-rose-600 text-white px-3 py-1 rounded text-xs">ลบ</button>
+                            </form>
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="6" class="py-8 text-center text-slate-400">ยังไม่มีรายการจองคิวในระบบ</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+    </div>
+</body>
+</html>
